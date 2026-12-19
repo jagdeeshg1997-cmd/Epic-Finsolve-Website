@@ -5,7 +5,7 @@ The single-page website for Epic Finsolve, a corporate DSA in Hosur. Everything 
 ## Files
 - `index.html` is the website.
 - `.htaccess` forces HTTPS, compresses pages, sets security headers and blocks `docs/` from the public site.
-- `robots.txt` and `sitemap.xml` are for search engines. Both assume https://www.epicfinsolve.com/.
+- `robots.txt` and `sitemap.xml` are for search engines. Both assume https://epicfinolve.com/.
 - `docs/CHANGES.md` lists every change made to the site.
 - `docs/google-apps-script.gs` is optional. It saves enquiries to Google Sheets and serves the status tracker.
 
