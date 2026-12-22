@@ -1066,9 +1066,13 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px;
     /* ---- New features ---- */
     // Google Sheets: paste your Apps Script web-app URL (see google-apps-script.gs).
     // Empty = enquiries go to WhatsApp only and the status tracker asks on WhatsApp.
-    leadWebhook: '',
-    statusEndpoint: '',             // usually the same URL as leadWebhook
-    leadAlsoWhatsApp: true,         // also open WhatsApp with the enquiry after submitting
+    // CRM: when crmLeadUrl is set, each enquiry is POSTed there as JSON and lands in the CRM
+    // admin panel as a new lead (see docs/crm-integration.md). Empty = WhatsApp, as before.
+    crmLeadUrl: '',
+    crmSiteKey: '',                 // public key that identifies this website to the CRM (not a secret)
+    leadWebhook: '',                // optional Google Sheets Apps Script URL (docs/google-apps-script.gs)
+    statusEndpoint: '',             // CRM or Apps Script status URL for the tracker
+    leadAlsoWhatsApp: true,         // without a CRM: also open WhatsApp with the enquiry
     googleReviewsUrl: '',           // your Google Business "Read reviews" link
     googleWriteReviewUrl: '',       // your Google Business "Write a review" link (g.page/r/…/review)
 
@@ -1646,6 +1650,7 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px;
         var sel = form.elements.loan;
         for (var i = 0; i < sel.options.length; i++) if (sel.options[i].text === last.cfg.name) sel.selectedIndex = i;
         if (last.amount) form.elements.amount.value = last.amount;
+        form._eligibility = { loan_type: last.cfg.name, monthly_income: last.income, current_emis: last.emis, estimated_amount: last.amount, affordable_emi: Math.round(last.emi), city: last.city };
         form.elements.city.value = last.city === 'Other' ? '' : last.city;
         setTimeout(function () { form.elements.name.focus({ preventScroll: true }); }, 400);
       });
@@ -1689,17 +1694,57 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px;
         var text = 'Hi ' + CONFIG.business + ', new loan enquiry from the website.\nName: ' + data.name + '\nMobile: ' + data.phone +
           '\nLoan: ' + data.loan + (data.amount ? '\nAmount: ₹' + inr(+data.amount) : '') +
           (data.city ? '\nCity: ' + data.city : '') + '\nBest time to call: ' + data.time;
-        var openedWa = false;
-        if (CONFIG.leadAlsoWhatsApp || !CONFIG.leadWebhook) { window.open(waLink(text), '_blank', 'noopener'); openedWa = true; }
-        if (CONFIG.leadWebhook) {
+        var first = name.split(' ')[0], prettyPhone = phone.replace(/(\d{5})(\d{5})/, '$1 $2');
+        var thank = function (msg, waFallback) {
+          done.hidden = false;
+          done.textContent = 'Thank you, ' + first + '. ' + msg;
+          if (waFallback) {
+            var a = document.createElement('a');
+            a.className = 'link-arrow'; a.href = waLink(text); a.target = '_blank'; a.rel = 'noopener';
+            a.textContent = 'Send it on WhatsApp instead';
+            done.appendChild(document.createElement('br')); done.appendChild(a);
+          }
+        };
+        if (CONFIG.leadWebhook) {                          // optional copy to Google Sheets
           var body = new URLSearchParams(); body.append('action', 'lead');
           Object.keys(data).forEach(function (k) { body.append(k, data[k]); });
           fetch(CONFIG.leadWebhook, { method: 'POST', mode: 'no-cors', body: body }).catch(function () {});
         }
-        done.hidden = false;
-        done.textContent = 'Thank you, ' + name.split(' ')[0] + '. ' +
-          (openedWa ? 'WhatsApp has opened with your details. Please press Send there. ' : 'We have received your enquiry. ') +
-          'We will call you on ' + phone.replace(/(\d{5})(\d{5})/, '$1 $2') + ' soon.';
+        if (CONFIG.crmLeadUrl) {
+          // Straight into the CRM as a new lead; WhatsApp only if the CRM can't be reached
+          var btn = form.querySelector('button[type="submit"]');
+          btn.disabled = true;
+          var q = new URLSearchParams(location.search);
+          var payload = {
+            source: 'Website lead', channel: 'website', site_key: CONFIG.crmSiteKey || undefined,
+            name: data.name, phone: '+91' + data.phone, loan_type: data.loan,
+            amount: data.amount ? +data.amount : null, city: data.city || null, preferred_time: data.time,
+            consent: true, consent_text: form.querySelector('.check span').textContent.trim(),
+            eligibility: form._eligibility || null,
+            utm: { source: q.get('utm_source'), medium: q.get('utm_medium'), campaign: q.get('utm_campaign') },
+            referrer: document.referrer || null, page_url: data.page, submitted_at: data.submitted
+          };
+          var ctrl = 'AbortController' in window ? new AbortController() : null;
+          var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
+          fetch(CONFIG.crmLeadUrl, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined
+          }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error('crm'); return j; });
+          }).then(function (j) {
+            thank('We have received your enquiry' + (j.reference ? ' (reference ' + j.reference + ')' : '') +
+              '. Our team will call you on ' + prettyPhone + ' soon.', false);
+            form.reset(); form._eligibility = null;
+            form.dispatchEvent(new CustomEvent('lead:submit', { detail: { data: data, crm: j } }));
+          }).catch(function () {
+            thank('We could not send your enquiry just now. Please tap below to send it to us on WhatsApp, or call ' + CONFIG.phone.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2') + '.', true);
+          }).then(function () { clearTimeout(timer); btn.disabled = false; });
+          return;
+        }
+        var openedWa = false;
+        if (CONFIG.leadAlsoWhatsApp || !CONFIG.leadWebhook) { window.open(waLink(text), '_blank', 'noopener'); openedWa = true; }
+        thank((openedWa ? 'WhatsApp has opened with your details. Please press Send there. ' : 'We have received your enquiry. ') +
+          'We will call you on ' + prettyPhone + ' soon.', false);
         form.reset();
         form.dispatchEvent(new CustomEvent('lead:submit', { detail: data }));
       });
