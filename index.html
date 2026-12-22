@@ -1066,10 +1066,10 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px;
     /* ---- New features ---- */
     // Google Sheets: paste your Apps Script web-app URL (see google-apps-script.gs).
     // Empty = enquiries go to WhatsApp only and the status tracker asks on WhatsApp.
-    // CRM: when crmLeadUrl is set, each enquiry is POSTed there as JSON and lands in the CRM
-    // admin panel as a new lead (see docs/crm-integration.md). Empty = WhatsApp, as before.
+    // CRM: when crmLeadUrl is set, each enquiry is POSTed there (form fields) and lands in the CRM
+    // admin panel as a "Website lead" (see docs/crm-integration.md). Empty = WhatsApp, as before.
+    // Live address once the CRM confirms it works: 'https://crm.epicfinolve.com/api.php?enquiry=1'
     crmLeadUrl: '',
-    crmSiteKey: '',                 // public key that identifies this website to the CRM (not a secret)
     leadWebhook: '',                // optional Google Sheets Apps Script URL (docs/google-apps-script.gs)
     statusEndpoint: '',             // CRM or Apps Script status URL for the tracker
     leadAlsoWhatsApp: true,         // without a CRM: also open WhatsApp with the enquiry
@@ -1711,34 +1711,39 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px;
           fetch(CONFIG.leadWebhook, { method: 'POST', mode: 'no-cors', body: body }).catch(function () {});
         }
         if (CONFIG.crmLeadUrl) {
-          // Straight into the CRM as a new lead; WhatsApp only if the CRM can't be reached
+          // Straight into the CRM (it tags these as "Website lead"); WhatsApp only if the CRM can't take it
           var btn = form.querySelector('button[type="submit"]');
           btn.disabled = true;
-          var q = new URLSearchParams(location.search);
-          var payload = {
-            source: 'Website lead', channel: 'website', site_key: CONFIG.crmSiteKey || undefined,
-            name: data.name, phone: '+91' + data.phone, loan_type: data.loan,
-            amount: data.amount ? +data.amount : null, city: data.city || null, preferred_time: data.time,
-            consent: true, consent_text: form.querySelector('.check span').textContent.trim(),
-            eligibility: form._eligibility || null,
-            utm: { source: q.get('utm_source'), medium: q.get('utm_medium'), campaign: q.get('utm_campaign') },
-            referrer: document.referrer || null, page_url: data.page, submitted_at: data.submitted
-          };
+          var body = new URLSearchParams();
+          body.append('name', data.name); body.append('phone', data.phone); body.append('consent', 'yes');
+          body.append('loan', data.loan); body.append('amount', data.amount ? String(Math.round(+data.amount)) : '');
+          body.append('city', data.city); body.append('time', data.time); body.append('page', data.page);
+          body.append('website', f.website.value);          // hidden spam field, sent empty
           var ctrl = 'AbortController' in window ? new AbortController() : null;
           var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
-          fetch(CONFIG.crmLeadUrl, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined
-          }).then(function (r) {
-            return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error('crm'); return j; });
-          }).then(function (j) {
-            thank('We have received your enquiry' + (j.reference ? ' (reference ' + j.reference + ')' : '') +
-              '. Our team will call you on ' + prettyPhone + ' soon.', false);
-            form.reset(); form._eligibility = null;
-            form.dispatchEvent(new CustomEvent('lead:submit', { detail: { data: data, crm: j } }));
-          }).catch(function () {
+          var fieldErr = { name: ['name', 'lead-name-err'], phone: ['phone', 'lead-phone-err'], consent: ['consent', 'lead-consent-err'] };
+          var waOffer = function () {
             thank('We could not send your enquiry just now. Please tap below to send it to us on WhatsApp, or call ' + CONFIG.phone.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2') + '.', true);
-          }).then(function () { clearTimeout(timer); btn.disabled = false; });
+          };
+          fetch(CONFIG.crmLeadUrl, { method: 'POST', body: body, signal: ctrl ? ctrl.signal : undefined })
+            .then(function (r) {
+              return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
+            })
+            .then(function (res) {
+              if (res.status >= 200 && res.status < 300 && res.j.ok !== false) {
+                thank('We have received your enquiry' + (res.j.reference ? ' (reference ' + res.j.reference + ')' : '') +
+                  '. Our team will call you on ' + prettyPhone + ' soon.', false);
+                form.reset(); form._eligibility = null;
+                form.dispatchEvent(new CustomEvent('lead:submit', { detail: { data: data, crm: res.j } }));
+              } else if (res.status === 400 && res.j && res.j.error) {
+                var fe = fieldErr[res.j.field];
+                done.hidden = true;
+                if (fe) { err(f[fe[0]], fe[1], res.j.error); f[fe[0]].focus(); }
+                else { done.hidden = false; done.textContent = res.j.error; }
+              } else waOffer();
+            })
+            .catch(waOffer)
+            .then(function () { clearTimeout(timer); btn.disabled = false; });
           return;
         }
         var openedWa = false;
