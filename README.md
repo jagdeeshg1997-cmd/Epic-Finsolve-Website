@@ -13,12 +13,8 @@ The single-page website for Epic Finsolve, a corporate DSA in Hosur. Everything 
 Business details, partner logos, eligibility rates and document lists are all in the `CONFIG` block near the top of the script in `index.html`. Search for `var CONFIG`.
 
 ## Deploying on Hostinger
-Hostinger deploys this repository straight into `public_html`. In hPanel, go to **Websites → Manage → Advanced → GIT**, then:
-1. Repository: `https://github.com/jagdeeshg1997-cmd/Epic-Finsolve-Website.git`
-2. Branch: `main`
-3. Install path: leave empty, so files go into `public_html`. The folder must be empty the first time.
-4. If the repository is private, copy the SSH key Hostinger shows into GitHub under **Settings → Deploy keys**. Then use the SSH address instead: `git@github.com:jagdeeshg1997-cmd/Epic-Finsolve-Website.git`.
-5. Click **Create**, then **Deploy**.
-6. For automatic deploys, turn on **Auto deployment**, copy the webhook URL, and add it in GitHub under **Settings → Webhooks** (content type `application/json`, push event only).
+The site lives in `domains/epicfinolve.com/public_html` on Hostinger. The CRM lives in the `crm/` folder inside it, which serves crm.epicfinolve.com. That folder is not part of this repository and is listed in `.gitignore`.
 
-After that, every push to `main` updates the live site.
+To deploy, push to `main`, then run Hostinger's Git **pull** deploy for epicfinolve.com: hPanel → Websites → Manage → Advanced → GIT → Deploy, or ask Claude. A pull only updates the files this repository tracks and leaves `crm/` alone.
+
+GitHub auto-deploy is switched off until Hostinger confirms it won't clear the `crm/` folder.
