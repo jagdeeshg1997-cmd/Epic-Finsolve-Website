@@ -2,7 +2,7 @@
 
 The lead form ("Apply in one minute") sends each enquiry straight to the Epic Finsolve CRM. The CRM records it with the source **Website lead**, and the admin panel follows it up and assigns it to field staff or telecallers.
 
-**Status:** the form is ready, but the switch is off. `crmLeadUrl` in `index.html` stays empty until the CRM confirms its address works. Until then the form opens WhatsApp, as before.
+**Status:** live since 22 Dec 2026. To go back to WhatsApp only, set `crmLeadUrl` to an empty string.
 
 ## Turning it on
 In `index.html`, search for `crmLeadUrl` and set:
@@ -27,7 +27,7 @@ A normal `fetch` POST with a `URLSearchParams` body, no custom headers and no ke
 | `website` | hidden spam field, sent empty |
 
 ## How the page handles the answer
-- **200 `{"ok":true}`:** the visitor sees "We have received your enquiry… Our team will call you on …". If the CRM adds a `reference`, it's shown too.
+- **200 `{"ok":true}`** (anything else, including a non-JSON answer, counts as a failure): the visitor sees "We have received your enquiry… Our team will call you on …". If the CRM adds a `reference`, it's shown too.
 - **400 `{"ok":false,"error":"…","field":"phone"}`:** the error appears beside that field (name, phone or consent). Other 400 errors appear under the form.
 - **403, 429, 5xx, no connection or no answer within 12 seconds:** the visitor sees a "Send it on WhatsApp instead" link and the phone number, so no enquiry is lost.
 

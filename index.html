@@ -1068,8 +1068,7 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px;
     // Empty = enquiries go to WhatsApp only and the status tracker asks on WhatsApp.
     // CRM: when crmLeadUrl is set, each enquiry is POSTed there (form fields) and lands in the CRM
     // admin panel as a "Website lead" (see docs/crm-integration.md). Empty = WhatsApp, as before.
-    // Live address once the CRM confirms it works: 'https://crm.epicfinolve.com/api.php?enquiry=1'
-    crmLeadUrl: '',
+    crmLeadUrl: 'https://crm.epicfinolve.com/api.php?enquiry=1',
     leadWebhook: '',                // optional Google Sheets Apps Script URL (docs/google-apps-script.gs)
     statusEndpoint: '',             // CRM or Apps Script status URL for the tracker
     leadAlsoWhatsApp: true,         // without a CRM: also open WhatsApp with the enquiry
@@ -1730,7 +1729,7 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px;
               return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
             })
             .then(function (res) {
-              if (res.status >= 200 && res.status < 300 && res.j.ok !== false) {
+              if (res.status >= 200 && res.status < 300 && res.j.ok === true) {
                 thank('We have received your enquiry' + (res.j.reference ? ' (reference ' + res.j.reference + ')' : '') +
                   '. Our team will call you on ' + prettyPhone + ' soon.', false);
                 form.reset(); form._eligibility = null;
