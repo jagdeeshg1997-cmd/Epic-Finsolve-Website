@@ -8,7 +8,7 @@ The lead form ("Apply in one minute") sends each enquiry straight to the Epic Fi
 In `index.html`, search for `crmLeadUrl` and set:
 
 ```js
-crmLeadUrl: 'https://crm.epicfinolve.com/api.php?enquiry=1',
+crmLeadUrl: 'https://crm.epicfinsolve.in/api.php?enquiry=1',
 ```
 
 ## What the form sends
@@ -32,7 +32,7 @@ A normal `fetch` POST with a `URLSearchParams` body, no custom headers and no ke
 - **403, 429, 5xx, no connection or no answer within 12 seconds:** the visitor sees a "Send it on WhatsApp instead" link and the phone number, so no enquiry is lost.
 
 ## Hosting note
-The CRM lives in `public_html/crm`, which serves `crm.epicfinolve.com`. The website repository ignores `crm/` (`.gitignore`). The website is deployed with Hostinger's Git *pull* deploy, which resets only the files the repository tracks and leaves `crm/` alone. Hostinger's GitHub auto-deploy was switched off until it's confirmed not to clear the folder.
+The CRM lives in `public_html/crm`, which serves `crm.epicfinsolve.in`. The website repository ignores `crm/` (`.gitignore`). The website is deployed with Hostinger's Git *pull* deploy, which resets only the files the repository tracks and leaves `crm/` alone. Hostinger's GitHub auto-deploy was switched off until it's confirmed not to clear the folder.
 
 ## Status tracker (optional, later)
 `GET {statusEndpoint}?action=status&phone=…&ref=…` → `{ "found": true, "stage": 1-5, "lender": "", "note": "", "updated": "" }`. Return `found: true` only when **both** the phone number and the reference match.
