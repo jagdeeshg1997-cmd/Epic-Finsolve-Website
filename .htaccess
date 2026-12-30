@@ -1,3 +1,14 @@
+# The old domain epicfinolve.com moved here on 30 Dec 2026: forward every address
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteCond %{HTTP_HOST} ^crm\.epicfinolve\.com$ [NC]
+  RewriteRule ^ https://crm.epicfinsolve.in%{REQUEST_URI} [L,R=301]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteCond %{HTTP_HOST} ^(www\.)?epicfinolve\.com$ [NC]
+  RewriteRule ^ https://epicfinsolve.in%{REQUEST_URI} [L,R=301]
+</IfModule>
+
 # Epic Finsolve - Apache / Hostinger settings
 Options -Indexes
 DirectoryIndex index.html
